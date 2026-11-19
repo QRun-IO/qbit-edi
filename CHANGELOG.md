@@ -4,6 +4,10 @@ Following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic
 
 ## [Unreleased]
 
+### Fixed
+
+- `org.apache.sshd:sshd-sftp` is declared (the SFTP transport imports it). It used to arrive only through `qqq-backend-module-filesystem`; a host that also gets that module from a dependency which excludes its SSH stack (`qbit-object-storage` does) resolved it without SSHD, and `EdiQBitProducer.produce` failed with `NoClassDefFoundError: org/apache/sshd/common/session/SessionContext`.
+
 ### Changed
 
 - EDI home is business-only: System, Dead letters, Certificates expiring and Setup status move to `EdiHome.ADMIN_WIDGET_NAMES` for the host's Admin home (gated to `edi.admin.hasAccess`, full width); every home widget now requires `edi.hasAccess` and is hidden without it. A new "Inbound documents are delayed" alert links to the delayed inbound documents once the oldest is older than `inboundDelayedAfterMinutes` (default 60). Setup counts that fail show "Unavailable" and are logged instead of -1.
