@@ -1,0 +1,24 @@
+# KofTwentyTwo gitleaks configuration (K22-CI-20, K22-REPO-04).
+# Extends gitleaks default ruleset with narrowly scoped, verified allowlists only.
+
+title = "qbit-edi gitleaks config"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Deliberately fake credentials used as standard test fixtures"
+paths = [
+  '''(^|/)(test|tests|__tests__|testdata|fixtures)/.*\.(json|ya?ml|txt|env\.example)$''',
+  '''^src/test/java/com/kingsrook/qbits/edi/As2Support\.java$''',
+]
+
+[[allowlists]]
+description = "Verified false positive: static signature probe literal 'qbit-edi-key-match'"
+condition = "AND"
+commits = [
+  "a4dca9046b56ff65f318c77445148b84ec338803",
+]
+paths = [
+  '''^src/main/java/com/kingsrook/qbits/edi/as2/CertificateService\.java$''',
+]
