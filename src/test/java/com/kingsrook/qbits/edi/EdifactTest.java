@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2021-2025 Kingsrook, LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * QQQ - Low-code Application Framework for Engineers.
  * Copyright (C) 2021-2025.  Kingsrook, LLC
  * 651 N Broad St Ste 205 # 6917 | Middletown DE 19709 | United States
@@ -249,8 +254,8 @@ class EdifactTest
       });
       new OutboundWorker().runOnce();
       QRecord outgoing = rows("edi_outbound_message").getFirst();
-      com.kingsrook.qbits.edi.transport.gateway.standin.FileGatewayOutbox.register((endpoint, name, stream, size) ->
-         new com.kingsrook.qbits.edi.transport.gateway.standin.OutboxFileRef(1, endpoint, name, name, size, null, java.time.Instant.now()));
+      com.kingsrook.qbits.filegateway.api.FileGatewayOutbox.setProvider((endpoint, name, stream, size) ->
+         new com.kingsrook.qbits.filegateway.api.OutboxFileRef(1, endpoint, name, name, size, null, java.time.Instant.now()));
       try
       {
          new com.kingsrook.qbits.edi.flow.SendWorker().runOnce();
@@ -278,7 +283,7 @@ class EdifactTest
       }
       finally
       {
-         com.kingsrook.qbits.edi.transport.gateway.standin.FileGatewayOutbox.register(null);
+         com.kingsrook.qbits.filegateway.api.FileGatewayOutbox.setProvider(null);
       }
    }
 

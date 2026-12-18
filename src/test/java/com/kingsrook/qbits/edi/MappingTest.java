@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2021-2025 Kingsrook, LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * QQQ - Low-code Application Framework for Engineers.
  * Copyright (C) 2021-2025.  Kingsrook, LLC
  * 651 N Broad St Ste 205 # 6917 | Middletown DE 19709 | United States
@@ -88,6 +93,7 @@ class MappingTest
       assertThat(store.metadata(encrypted).toString()).doesNotContain("SYNTHETIC");
       assertThatThrownBy(() -> store.delete(new com.kingsrook.qbits.edi.storage.PayloadRef("objectstorage:other:edi/test", null, 0))).hasMessageContaining("Invalid EDI object reference");
    }
+
    /*******************************************************************************
     ** Core ESB's full-record envelope must never receive PHI business identifiers.
     *******************************************************************************/

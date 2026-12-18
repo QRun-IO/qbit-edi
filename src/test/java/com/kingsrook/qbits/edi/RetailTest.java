@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2021-2025 Kingsrook, LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * QQQ - Low-code Application Framework for Engineers.
  * Copyright (C) 2021-2025.  Kingsrook, LLC
  * 651 N Broad St Ste 205 # 6917 | Middletown DE 19709 | United States
@@ -24,11 +29,11 @@ import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import com.kingsrook.qbits.edi.map.OutboundMapper;
-import com.kingsrook.qbits.edi.map.InboundMapper;
 import com.kingsrook.qbits.edi.guide.RuleEvaluator;
-import com.kingsrook.qbits.edi.x12.X12Writer;
+import com.kingsrook.qbits.edi.map.InboundMapper;
+import com.kingsrook.qbits.edi.map.OutboundMapper;
 import com.kingsrook.qbits.edi.x12.X12Segment;
+import com.kingsrook.qbits.edi.x12.X12Writer;
 import com.kingsrook.qqq.backend.core.context.QContext;
 import com.kingsrook.qqq.backend.core.model.data.QRecord;
 import org.junit.jupiter.api.AfterEach;
@@ -79,6 +84,7 @@ class RetailTest
          }
       }
    }
+
    /*******************************************************************************
     ** Both inbound retail samples retain the expected business record values.
     *******************************************************************************/

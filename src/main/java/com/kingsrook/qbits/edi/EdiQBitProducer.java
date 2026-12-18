@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2021-2025 Kingsrook, LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * QQQ - Low-code Application Framework for Engineers.
  * Copyright (C) 2021-2025.  Kingsrook, LLC
  * 651 N Broad St Ste 205 # 6917 | Middletown DE 19709 | United States
@@ -162,6 +167,7 @@ public class EdiQBitProducer implements QBitMetaDataProducer<EdiQBitConfig>
       MetaDataProducerMultiOutput output = QBitMetaDataProducer.super.produce(instance);
       output.addSelfToInstance(instance);
       EdiRuntime.install(instance, qBitConfig);
+      com.kingsrook.qbits.edi.transport.gateway.GatewayTransport.registerConsumer(instance);
       // Registration is metadata-only; core startup sync skips hosts without helpContent.
       HelpBundles.register(instance, "help/qbit-edi.yaml");
       // The app name is configurable; its bundle key must follow the installed app.

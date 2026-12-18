@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2021-2025 Kingsrook, LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * QQQ - Low-code Application Framework for Engineers.
  * Copyright (C) 2021-2025.  Kingsrook, LLC
  * 651 N Broad St Ste 205 # 6917 | Middletown DE 19709 | United States
@@ -23,26 +28,26 @@ package com.kingsrook.qbits.edi;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.ArrayList;
+import com.kingsrook.qbits.edi.flow.AckMonitor;
+import com.kingsrook.qbits.edi.flow.InboundPayload;
+import com.kingsrook.qbits.edi.flow.InboundSink;
+import com.kingsrook.qbits.edi.flow.InboxWorker;
+import com.kingsrook.qbits.edi.flow.OutboundActions;
 import com.kingsrook.qbits.edi.flow.OutboundEnqueue;
 import com.kingsrook.qbits.edi.flow.OutboundWorker;
-import com.kingsrook.qbits.edi.flow.OutboundActions;
 import com.kingsrook.qbits.edi.flow.SendWorker;
-import com.kingsrook.qbits.edi.flow.AckMonitor;
-import com.kingsrook.qbits.edi.flow.InboxWorker;
-import com.kingsrook.qbits.edi.flow.InboundSink;
-import com.kingsrook.qbits.edi.flow.InboundPayload;
 import com.kingsrook.qbits.edi.storage.EdiRecords;
 import com.kingsrook.qbits.edi.storage.PayloadRef;
 import com.kingsrook.qbits.edi.support.SystemWrites;
-import com.kingsrook.qbits.edi.transport.gateway.standin.FileGatewayOutbox;
-import com.kingsrook.qbits.edi.transport.gateway.standin.OutboxFileRef;
 import com.kingsrook.qbits.edi.transport.gateway.EdiFileGatewayConsumer;
+import com.kingsrook.qbits.filegateway.api.FileGatewayOutbox;
+import com.kingsrook.qbits.filegateway.api.OutboxFileRef;
 import com.kingsrook.qqq.backend.core.context.QContext;
-import com.kingsrook.qqq.backend.core.model.data.QRecord;
 import com.kingsrook.qqq.backend.core.model.actions.tables.query.QQueryFilter;
+import com.kingsrook.qqq.backend.core.model.data.QRecord;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -87,8 +92,20 @@ class OutboundTest
    @AfterEach
    void clear()
    {
-      FileGatewayOutbox.register(null);
+      FileGatewayOutbox.setProvider(null);
       QContext.clear();
+   }
+
+   /*******************************************************************************
+    ** An unregistered provider is a temporary failure. Do not open a payload.
+    *******************************************************************************/
+   @Test
+   void missingGatewayCanRetry() throws Exception
+   {
+      FileGatewayOutbox.setProvider(null);
+      var gateway = new com.kingsrook.qbits.edi.transport.gateway.GatewayTransport();
+      assertThat(gateway.test(null).success()).isFalse();
+      assertThat(gateway.send(null, null, null).status()).isEqualTo("RETRY");
    }
 
    /*******************************************************************************
@@ -124,9 +141,9 @@ class OutboundTest
    {
       setup();
       var refs = new ArrayList<OutboxFileRef>();
-      FileGatewayOutbox.register((endpoint, name, input, size) ->
+      FileGatewayOutbox.setProvider((endpoint, name, input, size) ->
       {
-         assertThat(input.readAllBytes()).hasSize((int) size);
+         assertThat(com.kingsrook.qbits.edi.GatewayTestSupport.read(input)).hasSize((int) size);
          var ref = new OutboxFileRef(refs.size() + 1, endpoint, name, name, size, null, Instant.now());
          refs.add(ref);
          return (ref);
@@ -252,7 +269,7 @@ class OutboundTest
       InboundTest.CapturedAlerts.resolved.clear();
       com.kingsrook.qqq.backend.core.alerts.AlertsInstanceMetaData.ofOrWithNew(QContext.getQInstance())
          .withSink(new com.kingsrook.qqq.backend.core.model.metadata.code.QCodeReference(InboundTest.CapturedAlerts.class));
-      FileGatewayOutbox.register((endpoint, name, input, size) -> new OutboxFileRef(1, endpoint, name, name, size, null, Instant.now()));
+      FileGatewayOutbox.setProvider((endpoint, name, input, size) -> new OutboxFileRef(1, endpoint, name, name, size, null, Instant.now()));
       SystemWrites.call(() -> SystemWrites.transaction(() -> RetailSupport.saveSource("sample_order", RetailSupport.source())));
       new OutboundWorker().runOnce();
       new SendWorker().runOnce();

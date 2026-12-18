@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2021-2025 Kingsrook, LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * QQQ - Low-code Application Framework for Engineers.
  * Copyright (C) 2021-2025.  Kingsrook, LLC
  * 651 N Broad St Ste 205 # 6917 | Middletown DE 19709 | United States
@@ -29,8 +34,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import com.kingsrook.qbits.edi.ack.AckLevel;
 import com.kingsrook.qbits.edi.ack.Ack997Builder;
+import com.kingsrook.qbits.edi.ack.AckLevel;
 import com.kingsrook.qbits.edi.flow.InboundPayload;
 import com.kingsrook.qbits.edi.flow.InboundSink;
 import com.kingsrook.qbits.edi.flow.InboxWorker;
@@ -45,12 +50,12 @@ import com.kingsrook.qbits.edi.map.TransformRegistry;
 import com.kingsrook.qbits.edi.storage.EdiRecords;
 import com.kingsrook.qbits.edi.storage.PayloadRef;
 import com.kingsrook.qbits.edi.support.SystemWrites;
-import com.kingsrook.qbits.edi.transport.gateway.standin.FileGatewayOutbox;
-import com.kingsrook.qbits.edi.transport.gateway.standin.OutboxFileRef;
 import com.kingsrook.qbits.edi.x12.X12Segment;
 import com.kingsrook.qbits.edi.x12.X12Separators;
 import com.kingsrook.qbits.edi.x12.X12TransactionSet;
 import com.kingsrook.qbits.edi.x12.X12Writer;
+import com.kingsrook.qbits.filegateway.api.FileGatewayOutbox;
+import com.kingsrook.qbits.filegateway.api.OutboxFileRef;
 import com.kingsrook.qqq.backend.core.context.QContext;
 import com.kingsrook.qqq.backend.core.model.actions.tables.query.QQueryFilter;
 import com.kingsrook.qqq.backend.core.model.data.QRecord;
@@ -71,12 +76,12 @@ class LogisticsTest
    private final Map<String, byte[]> sent = new LinkedHashMap<>();
 
    /*******************************************************************************
-    ** Restore thread context and the gateway stand-in.
+    ** Restore thread context and the gateway provider.
     *******************************************************************************/
    @AfterEach
    void clear()
    {
-      FileGatewayOutbox.register(null);
+      FileGatewayOutbox.setProvider(null);
       QContext.clear();
    }
 
@@ -486,9 +491,9 @@ class LogisticsTest
     *******************************************************************************/
    private void sendAll() throws Exception
    {
-      FileGatewayOutbox.register((endpoint, name, input, size) ->
+      FileGatewayOutbox.setProvider((endpoint, name, input, size) ->
       {
-         sent.put(name, input.readAllBytes());
+         sent.put(name, com.kingsrook.qbits.edi.GatewayTestSupport.read(input));
          return (new OutboxFileRef(sent.size(), endpoint, name, name, size, null, Instant.now()));
       });
       while(new SendWorker().runOnce() > 0)

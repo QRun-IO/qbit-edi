@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2021-2025 Kingsrook, LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * QQQ - Low-code Application Framework for Engineers.
  * Copyright (C) 2021-2025.  Kingsrook, LLC
  * 651 N Broad St Ste 205 # 6917 | Middletown DE 19709 | United States
@@ -24,8 +29,8 @@ package com.kingsrook.qbits.edi;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import com.kingsrook.qbits.edi.ack.AckLevel;
 import com.kingsrook.qbits.edi.ack.Ack999Builder;
+import com.kingsrook.qbits.edi.ack.AckLevel;
 import com.kingsrook.qbits.edi.guide.BuiltInGuideLoader;
 import com.kingsrook.qbits.edi.guide.GuideValidator;
 import com.kingsrook.qbits.edi.guide.HealthcareValidation;

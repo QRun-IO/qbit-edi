@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2021-2025 Kingsrook, LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * QQQ - Low-code Application Framework for Engineers.
  * Copyright (C) 2021-2025.  Kingsrook, LLC
  * 651 N Broad St Ste 205 # 6917 | Middletown DE 19709 | United States
@@ -43,8 +48,8 @@ import com.kingsrook.qbits.edi.storage.PayloadRef;
 import com.kingsrook.qbits.edi.storage.PayloadStore;
 import com.kingsrook.qbits.edi.support.SystemWrites;
 import com.kingsrook.qbits.edi.transport.gateway.EdiFileGatewayConsumer;
-import com.kingsrook.qbits.edi.transport.gateway.standin.InboundFile;
 import com.kingsrook.qbits.edi.x12.X12Separators;
+import com.kingsrook.qbits.filegateway.api.InboundFile;
 import com.kingsrook.qqq.backend.core.context.QContext;
 import com.kingsrook.qqq.backend.core.model.actions.tables.query.QQueryFilter;
 import com.kingsrook.qqq.backend.core.model.actions.widgets.RenderWidgetInput;
@@ -184,7 +189,10 @@ class InboundTest
       setup(version);
       String text = Synthetic850.generate(17, version, X12Separators.DEFAULT);
       var file = new InboundFile(1, "test", "synthetic", "test-user", "127.0.0.1", "/", "synthetic.edi", text.length(), "synthetic-sha", Instant.now(), "gateway", "in/test", () -> bytes(text));
-      var consumer = new EdiFileGatewayConsumer(new InboundSink(EdiRuntime.current().payloads()));
+      var references = com.kingsrook.qbits.filegateway.api.FileGatewayConsumersMetaData.ofOrWithNew(QContext.getQInstance()).getConsumers();
+      assertThat(references).hasSize(1);
+      var consumer = com.kingsrook.qqq.backend.core.actions.customizers.QCodeLoader.getAdHoc(
+         com.kingsrook.qbits.filegateway.api.FileGatewayConsumer.class, references.getFirst());
       assertThat(consumer.getName()).isEqualTo("edi");
       assertThat(consumer.accept(file).getConsumerReference()).isEqualTo("edi_inbox:1");
       assertThat(consumer.accept(file).getConsumerReference()).isEqualTo("edi_inbox:1");
@@ -279,6 +287,7 @@ class InboundTest
          {
             throw new Exception("SENSITIVE-CANARY");
          }
+
          /*******************************************************************************
           ** Test fixture operation.
           *******************************************************************************/
@@ -286,7 +295,13 @@ class InboundTest
          {
             throw new Exception("SENSITIVE-CANARY");
          }
-         public void delete(PayloadRef ref) { }
+
+         /*******************************************************************************
+          ** The failing store never persists a payload to remove.
+          *******************************************************************************/
+         public void delete(PayloadRef ref)
+         {
+         }
       };
       for(long delay : List.of(60L, 300L, 900L, 3600L, 21600L))
       {
@@ -339,6 +354,7 @@ class InboundTest
    public static class CapturedAlerts implements com.kingsrook.qqq.backend.core.alerts.AlertSinkInterface
    {
       static final List<com.kingsrook.qqq.backend.core.alerts.NotificationSignal> notifications = new ArrayList<>();
+
       /*******************************************************************************
        ** Capture actual core notification dispatch.
        *******************************************************************************/
@@ -347,8 +363,10 @@ class InboundTest
       {
          notifications.add(signal);
       }
+
       static final List<String> raised = new ArrayList<>();
       static final List<String> resolved = new ArrayList<>();
+
       /*******************************************************************************
        ** Test fixture operation.
        *******************************************************************************/
@@ -356,6 +374,7 @@ class InboundTest
       {
          raised.add(signal.getAlertTypeName());
       }
+
       /*******************************************************************************
        ** Test fixture operation.
        *******************************************************************************/
@@ -363,7 +382,13 @@ class InboundTest
       {
          resolved.add(resolution.getAlertTypeName());
       }
-      public void heartbeat(String key, Instant at) { }
+
+      /*******************************************************************************
+       ** This alert fixture records notifications and resolutions only.
+       *******************************************************************************/
+      public void heartbeat(String key, Instant at)
+      {
+      }
    }
 
    /*******************************************************************************
@@ -597,6 +622,7 @@ class InboundTest
       QContext.setQSession(new QSession());
       org.assertj.core.api.Assertions.assertThatThrownBy(() -> new EdiHome().render(new RenderWidgetInput().withWidgetMetaData(backlog))).isInstanceOf(com.kingsrook.qqq.backend.core.exceptions.QException.class);
    }
+
    /*******************************************************************************
     ** Each repeated interchange retains a separate checkpoint and duplicate result.
     *******************************************************************************/
@@ -715,6 +741,7 @@ class InboundTest
       assertThat(rows("sample_order")).isEmpty();
       assertThat(rows("edi_transaction_error")).allMatch(r -> r.getValue("valueExcerpt") == null && !r.getValueString("message").contains("INVALID"));
    }
+
    /*******************************************************************************
     ** Upload, sample persistence and preview use encrypted storage streams only.
     *******************************************************************************/

@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2021-2025 Kingsrook, LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * QQQ - Low-code Application Framework for Engineers.
  * Copyright (C) 2021-2025.  Kingsrook, LLC
  * 651 N Broad St Ste 205 # 6917 | Middletown DE 19709 | United States
@@ -355,7 +360,7 @@ public final class CertificateService
          throw (new As2Exception("Certificate " + row.getValueString("alias") + " has no privateKeyEnvVar"));
       }
       PrivateKey key = readKey(variable, row.getValueString("privateKeyPasswordEnvVar"));
-      if(!matches(key, certificate))
+      if(!matches(certificate, key))
       {
          throw (new As2Exception("The private key in environment variable " + variable + " does not match certificate " + row.getValueString("alias")));
       }
@@ -451,14 +456,14 @@ public final class CertificateService
    /*******************************************************************************
     ** Sign a probe with the key and verify it with the certificate public key.
     *******************************************************************************/
-   private static boolean matches(PrivateKey key, X509Certificate certificate)
+   private static boolean matches(X509Certificate certificate, PrivateKey signingKey)
    {
       try
       {
-         String algorithm = "EC".equals(key.getAlgorithm()) ? "SHA256withECDSA" : "SHA256with" + key.getAlgorithm();
+         String algorithm = "EC".equals(signingKey.getAlgorithm()) ? "SHA256withECDSA" : "SHA256with" + signingKey.getAlgorithm();
          byte[] probe = "qbit-edi-key-match".getBytes(StandardCharsets.UTF_8);
          Signature signer = Signature.getInstance(algorithm);
-         signer.initSign(key);
+         signer.initSign(signingKey);
          signer.update(probe);
          byte[] signature = signer.sign();
          Signature verifier = Signature.getInstance(algorithm);

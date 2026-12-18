@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2021-2025 Kingsrook, LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * QQQ - Low-code Application Framework for Engineers.
  * Copyright (C) 2021-2025.  Kingsrook, LLC
  * 651 N Broad St Ste 205 # 6917 | Middletown DE 19709 | United States
@@ -22,6 +27,9 @@ package com.kingsrook.qbits.edi;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.StringWriter;
+import java.io.UncheckedIOException;
 import java.math.BigInteger;
 import java.net.InetSocketAddress;
 import java.net.URI;
@@ -72,6 +80,8 @@ import org.bouncycastle.mail.smime.SMIMEEnvelopedGenerator;
 import org.bouncycastle.mail.smime.SMIMESigned;
 import org.bouncycastle.mail.smime.SMIMESignedGenerator;
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
+import org.bouncycastle.util.io.pem.PemObject;
+import org.bouncycastle.util.io.pem.PemWriter;
 
 /*******************************************************************************
  ** Synthetic in-memory certificates and a BouncyCastle-only AS2 peer, written
@@ -108,7 +118,16 @@ public final class As2Support
        *******************************************************************************/
       public String keyPem()
       {
-         return ("-----BEGIN PRIVATE KEY-----\n" + Base64.getMimeEncoder(64, "\n".getBytes(StandardCharsets.US_ASCII)).encodeToString(pair.getPrivate().getEncoded()) + "\n-----END PRIVATE KEY-----\n");
+         StringWriter pem = new StringWriter();
+         try(PemWriter writer = new PemWriter(pem))
+         {
+            writer.writeObject(new PemObject("PRIVATE KEY", pair.getPrivate().getEncoded()));
+         }
+         catch(IOException e)
+         {
+            throw (new UncheckedIOException(e));
+         }
+         return (pem.toString().replace("\r\n", "\n"));
       }
 
       /*******************************************************************************

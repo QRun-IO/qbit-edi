@@ -147,16 +147,16 @@ Core features checked against the `v4.1.0-RC.6` tag:
 | User notifications | `QAlerts.notify` (#1125) | Assign notifies the assignee; new/reopened rejection and dead-letter exceptions notify current partner assignees (section 4.4) |
 | UI API extension point | `MiddlewareSpecExtension` (#1128) | Available in core; sandbox remains a record action until phase f |
 | Contingent choice dependency behavior | `PossibleValueDependencyBehavior`, `possibleValueSourceDependsOn` | Neither API exists in the tag; existing filters retain shared choices before a partner is selected |
-| Secured-data tiers and log redaction | `FieldAccessHelper`, logging hook (#1147) | Spec only; no implementation in the tag. Retain `PhiLogScope`, `STAND-IN(core=QRun-IO/qqq#1147, removeBy=4.1.0-RC.7)` |
+| Secured-data tiers and log redaction | `FieldAccessHelper`, logging hook (#1147) | QQQ 4.3 supports QLogger message redactors. EDI also needs thread-scoped protection for direct Log4j calls and throwable details. |
 
-**RC.6 baseline:** classifications and notifications now use core APIs. The PHI logging bridge
-remains because RDBMS query failures still log filters and QLogger has no classified-value
-redaction hook; review/remove it by RC.7 under #1147. FULL and HIDDEN field-lock canaries run;
-MASKED tiers await `FieldAccessHelper`. Host logging/audits outside PHI scopes still need protection.
+**4.3 review of #1147.** `PhiLogScope` enforces the EDI requirement that no synchronous
+diagnostics reach appenders while PHI is mapped or applied. The QLogger hook cannot intercept
+third-party Log4j calls. `PhiCanaryTest.directLoggingIsScoped` exercises that distinction,
+including restoration after nested scopes. Host logging outside these scopes still needs protection.
 
-The file-gateway `api` ships in that qbit's phase (a). Until it is on a published SNAPSHOT, EDI uses
-`GatewayStandIn` with the identical shape, marked `STAND-IN(core=QRun-IO/qbit-file-gateway,
-removeBy=qbit-file-gateway 0.1.0-RC.1)`.
+Use only the optional `com.kingsrook.qbits.filegateway.api` package from File Gateway
+0.1.0-RC.9. Its consumer handles intake and download callbacks. Its outbox facade accepts
+a host provider. Missing providers follow the same retry policy as transient transport errors.
 
 ## 4. Trading partners and agreements
 
@@ -901,7 +901,7 @@ MinIO for object storage.
 
 | Phase | Scope | Acceptance |
 |---|---|---|
-| a | Partners, identities, agreements, agreement documents, control numbers, transports (model), payload store, inbox and worker, X12 parse and envelopes, guide model, compiler and rule engine, built-in guides for 850 (004010, 005010) and the acks, 997/999/TA1 generation, inbound SFTP through the file gateway (stand-in until its api ships), exceptions, events, home v1, Preview Map | An 850 from a gateway upload becomes an applied record and a 997; TA1 and 997 for envelope and syntax errors; duplicates caught at every level; control numbers unique under 8 concurrent allocators; every table has a record screen; home counts are real; `./mvnw verify` green |
+| a | Partners, identities, agreements, agreement documents, control numbers, transports (model), payload store, inbox and worker, X12 parse and envelopes, guide model, compiler and rule engine, built-in guides for 850 (004010, 005010) and the acks, 997/999/TA1 generation, inbound SFTP through the file gateway, exceptions, events, home v1, Preview Map | An 850 from a gateway upload becomes an applied record and a 997; TA1 and 997 for envelope and syntax errors; duplicates caught at every level; control numbers unique under 8 concurrent allocators; every table has a record screen; home counts are real; `./mvnw verify` green |
 | b | Retail 850, 855, 856, 810, 846, 860 (004010, 005010) guides and maps; outbound (ESB and record-change triggers, batching, envelope, send); SFTP push and VAN polling; gateway OUTBOX; HTTPS in and out; inbound ack reconciliation; overdue-ack alerts; resend, reprocess, cancel | 855/856/810 built from host records, validated, enveloped and sent; a 997 reconciles and resolves the overdue alert, and a missing one raises it; resend keeps control numbers, resend-as-new does not |
 | c | AS2 send and receive, sync and async MDN, certificates and rollover, expiry alerts, VAN over AS2 | Round trip against a local as2-lib peer: signed and encrypted, sync and async MDN, MIC verified, a bad signature refused, a retransmit gets the original MDN |
 | d | Logistics 940, 945, 214, 204 guides and maps | Round trips per document |
@@ -949,7 +949,7 @@ the home and key records in light and dark at 390 and 1440 px.
 
 ## Phase a2 implementation notes (2026-10-13)
 
-The inbound pipeline, map/apply service boundary, typed app/home, actions, gateway stand-in and
+The inbound pipeline, map/apply service boundary, typed app/home, actions, gateway adapter and
 queued acknowledgements are implemented. These RC.5 adaptations refine the executable contract:
 
 - Core alert metadata rejects underscore names: use `edi.inbox.dead-letter`, `edi.ack.overdue`

@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2021-2025 Kingsrook, LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * QQQ - Low-code Application Framework for Engineers.
  * Copyright (C) 2021-2025.  Kingsrook, LLC
  * 651 N Broad St Ste 205 # 6917 | Middletown DE 19709 | United States
@@ -22,8 +27,8 @@ package com.kingsrook.qbits.edi.demo;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
-import java.time.Instant;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -35,31 +40,32 @@ import com.kingsrook.qbits.edi.H2Support;
 import com.kingsrook.qbits.edi.LogisticsSupport;
 import com.kingsrook.qbits.edi.RetailSupport;
 import com.kingsrook.qbits.edi.Synthetic850;
-import com.kingsrook.qbits.edi.flow.InboundSink;
+import com.kingsrook.qbits.edi.flow.AckMonitor;
 import com.kingsrook.qbits.edi.flow.InboundPayload;
+import com.kingsrook.qbits.edi.flow.InboundSink;
 import com.kingsrook.qbits.edi.flow.InboxWorker;
 import com.kingsrook.qbits.edi.flow.OutboundEnqueue;
 import com.kingsrook.qbits.edi.flow.OutboundWorker;
 import com.kingsrook.qbits.edi.flow.SendWorker;
-import com.kingsrook.qbits.edi.flow.AckMonitor;
 import com.kingsrook.qbits.edi.storage.EdiRecords;
 import com.kingsrook.qbits.edi.storage.PayloadRef;
 import com.kingsrook.qbits.edi.support.SystemWrites;
-import com.kingsrook.qbits.edi.transport.gateway.standin.FileGatewayOutbox;
-import com.kingsrook.qbits.edi.transport.gateway.standin.OutboxFileRef;
 import com.kingsrook.qbits.edi.x12.X12Separators;
+import com.kingsrook.qbits.filegateway.api.FileGatewayOutbox;
+import com.kingsrook.qbits.filegateway.api.OutboxFileRef;
 import com.kingsrook.qqq.backend.core.context.QContext;
 import com.kingsrook.qqq.backend.core.exceptions.QException;
 import com.kingsrook.qqq.backend.core.instances.AbstractQQQApplication;
 import com.kingsrook.qqq.backend.core.instances.QInstanceValidator;
-import com.kingsrook.qqq.backend.core.model.metadata.QInstance;
-import com.kingsrook.qqq.backend.core.model.data.QRecord;
+import com.kingsrook.qqq.backend.core.logging.QLogger;
 import com.kingsrook.qqq.backend.core.model.actions.tables.query.QQueryFilter;
-import com.kingsrook.qqq.backend.core.model.session.QSystemUserSession;
-import com.kingsrook.qqq.backend.core.model.session.QSession;
-import com.kingsrook.qqq.backend.core.modules.authentication.implementations.FullyAnonymousAuthenticationModule;
-import com.kingsrook.qqq.backend.core.modules.authentication.QAuthenticationModuleDispatcher;
+import com.kingsrook.qqq.backend.core.model.data.QRecord;
 import com.kingsrook.qqq.backend.core.model.metadata.QAuthenticationType;
+import com.kingsrook.qqq.backend.core.model.metadata.QInstance;
+import com.kingsrook.qqq.backend.core.model.session.QSession;
+import com.kingsrook.qqq.backend.core.model.session.QSystemUserSession;
+import com.kingsrook.qqq.backend.core.modules.authentication.QAuthenticationModuleDispatcher;
+import com.kingsrook.qqq.backend.core.modules.authentication.implementations.FullyAnonymousAuthenticationModule;
 import com.kingsrook.qqq.middleware.javalin.QApplicationJavalinServer;
 import io.javalin.Javalin;
 
@@ -68,6 +74,8 @@ import io.javalin.Javalin;
  *******************************************************************************/
 public class EdiDemoServer extends AbstractQQQApplication implements AutoCloseable
 {
+   private static final QLogger LOG = QLogger.getLogger(EdiDemoServer.class);
+
    private final QInstance instance;
    private QApplicationJavalinServer server;
    private Javalin javalin;
@@ -102,12 +110,19 @@ public class EdiDemoServer extends AbstractQQQApplication implements AutoCloseab
     *******************************************************************************/
    private void installOutbox()
    {
-      FileGatewayOutbox.register((endpoint, name, content, size) ->
+      FileGatewayOutbox.setProvider((endpoint, name, content, size) ->
       {
-         byte[] bytes = content.readAllBytes();
-         outbox.put(endpoint + "/" + name, bytes);
-         return (new OutboxFileRef(Integer.valueOf(name.substring(4, name.indexOf('.'))), endpoint, name, name, size,
-            com.kingsrook.qbits.edi.storage.PayloadCrypto.digest(bytes), Instant.now()));
+         byte[] bytes = com.kingsrook.qbits.edi.GatewayTestSupport.read(content);
+         try
+         {
+            outbox.put(endpoint + "/" + name, bytes);
+            return (new OutboxFileRef(Integer.valueOf(name.substring(4, name.indexOf('.'))), endpoint, name, name, size,
+               com.kingsrook.qbits.edi.storage.PayloadCrypto.digest(bytes), Instant.now()));
+         }
+         catch(java.security.GeneralSecurityException e)
+         {
+            throw new com.kingsrook.qqq.backend.core.exceptions.QException("Could not digest demo payload", e);
+         }
       });
    }
 
@@ -239,7 +254,7 @@ public class EdiDemoServer extends AbstractQQQApplication implements AutoCloseab
          new AckMonitor().runOnce();
          if(!messages.isEmpty())
          {
-            FileGatewayOutbox.register(null);
+            FileGatewayOutbox.setProvider(null);
             SystemWrites.update("edi_outbound_message", new QRecord().withValue("id", messages.getLast().getValue("id")).withValue("status", "QUEUED").withValue("attempts", 0));
             new SendWorker().runOnce();
             installOutbox();
@@ -585,7 +600,7 @@ public class EdiDemoServer extends AbstractQQQApplication implements AutoCloseab
       {
          authenticationModules.put(QAuthenticationType.FULLY_ANONYMOUS.getName(), previousAuthentication);
       }
-      FileGatewayOutbox.register(null);
+      FileGatewayOutbox.setProvider(null);
       if(hooks != null)
       {
          hooks.stop();
@@ -606,6 +621,6 @@ public class EdiDemoServer extends AbstractQQQApplication implements AutoCloseab
       demo.seed();
       int port = demo.start(args.length == 0 ? 8099 : Integer.parseInt(args[0]));
       Runtime.getRuntime().addShutdownHook(new Thread(demo::close));
-      System.out.println("EDI demo: http://localhost:" + port + "/app/edi");
+      LOG.info("EDI demo running at http://localhost:" + port + "/app/edi");
    }
 }

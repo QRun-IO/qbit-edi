@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2021-2025 Kingsrook, LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * QQQ - Low-code Application Framework for Engineers.
  * Copyright (C) 2021-2025.  Kingsrook, LLC
  * 651 N Broad St Ste 205 # 6917 | Middletown DE 19709 | United States
@@ -35,9 +40,9 @@ import org.apache.logging.log4j.message.Message;
 
 
 /*******************************************************************************
- ** STAND-IN(core=QRun-IO/qqq#1147, removeBy=4.1.0-RC.7).
- ** RC.6 logs query criteria verbatim. Suppress synchronous diagnostic logging only
- ** while PHI mapping/application runs; value-free EDI events remain in the database.
+ ** Protect EDI mapping and application code that logs directly to Log4j, including
+ ** throwable details outside QLogger's message redactors. Value-free EDI events
+ ** remain in the database. See PhiCanaryTest.directLoggingIsScoped.
  ** This does not replace host masking or protection of host code outside this scope.
  *******************************************************************************/
 public final class PhiLogScope implements AutoCloseable
@@ -74,7 +79,7 @@ public final class PhiLogScope implements AutoCloseable
    {
       if(!(LogManager.getContext(false) instanceof LoggerContext context))
       {
-         throw new IllegalStateException("PHI processing requires the RC.6 Log4j protection bridge");
+         throw new IllegalStateException("PHI processing requires the Log4j Core scope filter");
       }
       Configuration configuration = context.getConfiguration();
       if(!INSTALLED.containsKey(configuration))

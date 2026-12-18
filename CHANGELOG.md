@@ -6,9 +6,16 @@ Following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic
 
 ### Fixed
 
+- Run the test JVM with the build directory as its temporary directory. Check that AS2 leaves no files behind, without ignoring names from unrelated processes.
+
 - `org.apache.sshd:sshd-sftp` is declared (the SFTP transport imports it). It used to arrive only through `qqq-backend-module-filesystem`; a host that also gets that module from a dependency which excludes its SSH stack (`qbit-object-storage` does) resolved it without SSHD, and `EdiQBitProducer.produce` failed with `NoClassDefFoundError: org/apache/sshd/common/session/SessionContext`.
 
 ### Changed
+
+- Replace the six local File Gateway types with the optional 0.1.0-RC.9 API. Test retries when the provider is unavailable.
+- Verify that nested PHI scopes suppress direct Log4j events and throwable details, then restore logging.
+
+- Build 0.1.0-RC.14 locally with QQQ 4.3.0-RC.1 and qbit-build-parent 3.0.0-RC.1. Use optional Object Storage 0.2.0-RC.2 and generate AS2 test key fixtures with the PEM writer.
 
 - EDI home is business-only: System, Dead letters, Certificates expiring and Setup status move to `EdiHome.ADMIN_WIDGET_NAMES` for the host's Admin home (gated to `edi.admin.hasAccess`, full width); every home widget now requires `edi.hasAccess` and is hidden without it. A new "Inbound documents are delayed" alert links to the delayed inbound documents once the oldest is older than `inboundDelayedAfterMinutes` (default 60). Setup counts that fail show "Unavailable" and are logged instead of -1.
 
@@ -49,7 +56,7 @@ Following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic
 - Demo: Pacific Wholesale over AS2 against an in-process BouncyCastle peer with in-memory certificates; AS2 acceptance tests in both directions against our own route and an independent peer.
 - Phase b retail baseline guides for 855/856/810/846/860 in 004010 and 005010; inbound/outbound sample maps and nested outbound associations with SEQUENCE/HL transforms.
 - Transactional RECORD_CHANGE and manual enqueue, host-wired ESB process, batch schedules, validated encrypted envelopes, send workers, retries and dead-letter alerts.
-- Instance transport registry, MINA SFTP streaming push/poll with pinned host keys, gateway OUTBOX stand-in/download delivery, and authenticated HTTPS ingress/egress using core Standard Webhooks.
+- Instance transport registry, MINA SFTP streaming push/poll with pinned host keys, gateway OUTBOX API and download delivery, and authenticated HTTPS ingress/egress using core Standard Webhooks.
 - Ack and certificate monitoring, functional-ack exception resolution, resend/re-envelope/cancel actions, transport tests and outbound queue home statistics.
 - Test-scope H2/Next UI demo with synthetic retail traffic, in-memory gateway and public self-signed certificates; local HTTP/SFTP and application acceptance tests.
 

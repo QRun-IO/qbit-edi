@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2021-2025 Kingsrook, LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * QQQ - Low-code Application Framework for Engineers.
  * Copyright (C) 2021-2025.  Kingsrook, LLC
  * 651 N Broad St Ste 205 # 6917 | Middletown DE 19709 | United States
@@ -123,7 +128,7 @@ class EdiDemoServerTest
          for(String table : java.util.List.of("edi_partner", "edi_transaction", "edi_exception"))
          {
             assertThat(client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/qqq/v1/table/" + table + "/query"))
-               .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString("{}" )).build(), HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(200);
+               .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString("{}")).build(), HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(200);
          }
          Set<String> rendered = new HashSet<>();
          for(var widget : demo.defineQInstance().getWidgets().values())

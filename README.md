@@ -1,5 +1,7 @@
 # QBit EDI
 
+**Local candidate** 0.1.0-RC.14 uses Java 21 and QQQ 4.3.0-RC.1 through `qbit-build-parent` 3.0.0-RC.1. Install the candidate locally before using it. Publication is disabled for this build.
+
 EDI for QQQ: trading partners, agreements, X12 and EDIFACT validation, encrypted payloads, inbound mapping
 and application, and TA1/997/999/CONTRL acknowledgements. See [the design](docs/DESIGN.md).
 
@@ -34,7 +36,7 @@ ALTER TABLE edi_agreement ADD COLUMN syntax_identifier VARCHAR(255);
 
 ## Requirements and installation
 
-Java 21, QQQ **4.1.0-RC.7+**, an RDBMS backend, and `com.kingsrook.qbits:qbit-edi:0.1.0-SNAPSHOT`.
+Java 21, QQQ **4.3.0-RC.1**, an RDBMS backend, and `com.kingsrook.qbits:qbit-edi:0.1.0-RC.14`.
 Apply [the PostgreSQL schema](docs/ddl/edi-postgres.sql). Targets and their associations must
 share the EDI backend so each transaction set can commit or roll back atomically.
 
@@ -137,7 +139,7 @@ The generated contract is `src/main/resources/openapi/qqq-v1/edi.yaml`; extensio
 `Edi...V1`, alongside core `BasicErrorResponseV1`. `EdiErrorV1` remains deprecated for compatibility. Regenerate with the locally installed migration build:
 
 ```powershell
-./mvnw.cmd -o -B '-Dqqq.snapshot.version=4.1.99-SNAPSHOT' '-Dtest=EdiApiContractTest' '-Dedi.openapi.update=true' test
+./mvnw.cmd -o -B '-Dtest=EdiApiContractTest' '-Dedi.openapi.update=true' test
 ```
 
 Core provides `UiApiContract.check`, used to compare generated and checked-in YAML, validate
@@ -148,9 +150,9 @@ in the host's `/qqq/v1/openapi.yaml` and `/qqq/v1/version`.
 
 `InboundSink.receive(InboundPayload)` stores encrypted bytes and SHA-256 before returning a durable
 inbox record. Transport/external ID retries are idempotent; matching bytes within the 365-day intake
-window create DUPLICATE rows. `EdiFileGatewayConsumer` uses the marked internal stand-in contract,
+window create DUPLICATE rows. `EdiFileGatewayConsumer` implements the optional `qbit-file-gateway:0.1.0-RC.9` consumer API,
 with upload ID plus digest as external ID, and returns `edi_inbox:<id>` without parsing.
-Storage failure requests retry in one minute.
+Storage failure requests retry in one minute. When the File Gateway API is present, the producer registers the `edi` consumer. Set the inbox endpoint consumer name to `edi`.
 
 `InboxWorker.runOnce()` processes up to 20 messages with compare-and-set claims, fenced database
 checkpoints and five-minute stale-claim recovery. Retry delays are 1m, 5m, 15m, 1h and 6h; the next
@@ -262,7 +264,7 @@ Set `QQQ_EDI_PAYLOAD_KEY` to a base64-encoded 32-byte master key; retain the old
 keys and SHA-256 verification. Both stores use the same envelope and currently buffer a payload
 in memory. Database storage remains the default for demos/tests.
 
-For object storage, add/install optional `qbit-object-storage:0.1.0-RC.2`, configure its bucket
+For object storage, add/install optional `qbit-object-storage:0.2.0-RC.2`, configure its bucket
 alias and select `OBJECT_STORAGE`. EDI uses only its public API and system access, with keys
 `edi/yyyy/MM/dd/kind/uuid`. Its transitive QQQ dependencies are excluded to retain RC.6.
 
@@ -306,7 +308,7 @@ TRANSPORT exception and raise `edi.send.failed`.
 
 | Transport | Behavior and settings |
 | --- | --- |
-| GATEWAY | `gatewayEndpointName`; marked `FileGatewayOutbox` stand-in with a provider registration hook. Put is SENT; `EdiFileGatewayConsumer.onDownloaded` is DELIVERED. |
+| GATEWAY | `gatewayEndpointName`; install File Gateway and configure its `FileGatewayOutbox` provider. Put is SENT and `EdiFileGatewayConsumer.onDownloaded` is DELIVERED. An unavailable provider follows the transport retry policy. |
 | SFTP | MINA client from core's filesystem module; required `sftpHostKeyFingerprint` in MINA SHA256 format, username and password/private-key env name. Streams upload to `.tmp`, then rename. `sftpPollCron` schedules remote pickup; `sftpFilePattern` is a Java regex (default `.*\.x12`). DELETE/MOVE occurs only after durable inbox commit. |
 | HTTPS | POST with NONE/BASIC/BEARER/HMAC; TLS required except loopback. BASIC's secret is `user:password`; BEARER's is the token; HMAC uses core Standard Webhooks `whsec_` format. `httpsHeadersJson` holds nonsecret headers only. Redirects are refused; 2xx is DELIVERED, 429/5xx retry. |
 | AS2 | See [AS2](#as2). |
@@ -411,10 +413,11 @@ read PHI columns.
 The home explicitly reports this limitation. Use record-level audits on host PHI target tables
 until core classified-value audit protection is available.
 
-RC.6 still includes query criteria in RDBMS failure logs and has no logging redaction hook.
-The marked `PhiLogScope` bridge suppresses synchronous logger diagnostics during PHI mapping/application and preview; ordinary value-free EDI events
-remain persisted. It changes no logger levels and does not suppress other threads. The bridge
-tracks core #1147 (secured-data logging), with a removal/review deadline of 4.1.0-RC.7.
+QQQ 4.3 supports QLogger message redactors. Mapping code can also write directly to Log4j
+and include throwable details that bypass those redactors. EDI keeps `PhiLogScope` to suppress
+synchronous Log4j diagnostics on the processing thread during PHI mapping, application and
+preview. It preserves value-free database events. The direct logging test verifies nested
+suppression and restoration. Asynchronous work outside that thread requires its own protection.
 Map samples use record-level audits to avoid copying expected-result PHI into audit details. Host code outside these scopes must protect its
 own logging, audits and asynchronous work.
 
@@ -442,3 +445,12 @@ The public object-storage facade is final with restricted constructors; tests av
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+## Build, install and use the QQQ 4.3 candidate
+
+Use Java 21. Make sure Maven can resolve QQQ 4.3.0-RC.1, qbit-build-parent 3.0.0-RC.1 and any required sibling QBits.
+Run `bash ./mvnw -B install` from the repository root to test and install the candidate locally.
+Add `com.kingsrook.qbits:qbit-edi:0.1.0-RC.14` to a test application. The entry point is `com.kingsrook.qbits.edi.EdiQBitProducer`.
+
+The release target is the Product tier of KofTwentyTwo standards 1.2.1. Certification is pending.
+See [contribution guidelines](CONTRIBUTING.md) and [security reporting and support](SECURITY.md).

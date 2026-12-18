@@ -18,17 +18,21 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
 
    <properties>
-      <qqq.version>4.1.0-RC.40</qqq.version> <!-- feeds qbit-build-parent's qqq-bom-pom import -->
-      <revision>0.1.0-SNAPSHOT</revision>
+      <!-- Extend the parent defaults only for the optional public File Gateway contract. -->
+      <qbit.guardrails.allowedQbitArtifacts>com.kingsrook.qbits:qbit-object-storage,com.kingsrook.qbits:qbit-email,com.kingsrook.qbits:*-api,com.kingsrook.qbits:qbit-file-gateway</qbit.guardrails.allowedQbitArtifacts>
+      <qbit.guardrails.allowedApiPackages>com.kingsrook.qbits.objectstorage.api,com.kingsrook.qbits.email.api,com.kingsrook.qbits.assistant.spi,com.kingsrook.qbits.filegateway.api</qbit.guardrails.allowedApiPackages>
+      <qbit.guardrails.strictUiApiRoutes>true</qbit.guardrails.strictUiApiRoutes>
+      <revision>0.1.0-RC.14</revision>
       <maven.compiler.source>21</maven.compiler.source>
       <maven.compiler.target>21</maven.compiler.target>
+      <argLine/>
       <jacoco.version>0.8.15</jacoco.version>
    </properties>
 
    <parent>
       <groupId>com.kingsrook</groupId>
       <artifactId>qbit-build-parent</artifactId>
-      <version>2.3.0-RC.1</version>
+      <version>3.0.0-RC.1</version>
    </parent>
 
    <groupId>com.kingsrook.qbits</groupId>
@@ -85,8 +89,17 @@
       </dependency>
       <dependency>
          <groupId>com.kingsrook.qbits</groupId>
+         <artifactId>qbit-file-gateway</artifactId>
+         <version>0.1.0-RC.9</version>
+         <optional>true</optional>
+         <exclusions>
+            <exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion>
+         </exclusions>
+      </dependency>
+      <dependency>
+         <groupId>com.kingsrook.qbits</groupId>
          <artifactId>qbit-object-storage</artifactId>
-         <version>0.1.0-RC.12</version>
+         <version>0.2.0-RC.2</version>
          <optional>true</optional>
          <exclusions>
             <exclusion><groupId>com.kingsrook.qqq</groupId><artifactId>*</artifactId></exclusion>
@@ -150,6 +163,10 @@
                <exclude>qbit-edi.properties</exclude>
             </excludes>
          </resource>
+         <resource>
+            <directory>${project.build.directory}/maven-shared-archive-resources</directory>
+            <filtering>false</filtering>
+         </resource>
       </resources>
       <plugins>
          <!-- the artifact version, for the help bundle version test -->
@@ -157,6 +174,8 @@
             <groupId>org.apache.maven.plugins</groupId>
             <artifactId>maven-surefire-plugin</artifactId>
             <configuration>
+               <!-- Keep AS2 temporary-file checks local to this build. Preserve the JaCoCo agent. -->
+               <argLine>@{argLine} "-Djava.io.tmpdir=${project.build.directory}"</argLine>
                <systemPropertyVariables combine.children="append">
                   <qbit.artifactVersion>${project.version}</qbit.artifactVersion>
                </systemPropertyVariables>
@@ -165,18 +184,10 @@
          <plugin>
             <groupId>org.apache.maven.plugins</groupId>
             <artifactId>maven-checkstyle-plugin</artifactId>
-            <version>3.3.1</version>
-            <dependencies>
-               <dependency>
-                  <groupId>com.puppycrawl.tools</groupId>
-                  <artifactId>checkstyle</artifactId>
-                  <version>10.12.6</version>
-               </dependency>
-            </dependencies>
             <configuration>
-               <configLocation>checkstyle/config.xml</configLocation>
-               <headerLocation>checkstyle/license.txt</headerLocation>
-               <encoding>UTF-8</encoding>
+               <configLocation>${project.basedir}/checkstyle/config.xml</configLocation>
+               <headerLocation>${project.basedir}/checkstyle/license.txt</headerLocation>
+               <inputEncoding>UTF-8</inputEncoding>
                <consoleOutput>true</consoleOutput>
                <failsOnError>false</failsOnError>
                <failOnViolation>true</failOnViolation>
@@ -240,27 +251,4 @@
          </plugin>
       </plugins>
    </build>
-
-   <profiles>
-      <profile>
-         <id>qqq-snapshot</id>
-         <activation>
-            <activeByDefault>true</activeByDefault>
-         </activation>
-         <properties>
-            <qqq.snapshot.version>4.1.0-RC.40</qqq.snapshot.version>
-         </properties>
-         <dependencyManagement>
-            <dependencies>
-               <dependency>
-                  <groupId>com.kingsrook.qqq</groupId>
-                  <artifactId>qqq-bom-pom</artifactId>
-                  <version>${qqq.snapshot.version}</version>
-                  <type>pom</type>
-                  <scope>import</scope>
-               </dependency>
-            </dependencies>
-         </dependencyManagement>
-      </profile>
-   </profiles>
 </project>

@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2021-2025 Kingsrook, LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * QQQ - Low-code Application Framework for Engineers.
  * Copyright (C) 2021-2025.  Kingsrook, LLC
  * 651 N Broad St Ste 205 # 6917 | Middletown DE 19709 | United States
@@ -51,9 +56,9 @@ import com.kingsrook.qbits.edi.storage.RawDocumentDownload;
 import com.kingsrook.qbits.edi.support.SystemWrites;
 import com.kingsrook.qbits.edi.transport.HttpsRouteProvider;
 import com.kingsrook.qbits.edi.transport.gateway.EdiFileGatewayConsumer;
-import com.kingsrook.qbits.edi.transport.gateway.standin.FileGatewayOutbox;
-import com.kingsrook.qbits.edi.transport.gateway.standin.InboundFile;
-import com.kingsrook.qbits.edi.transport.gateway.standin.OutboxFileRef;
+import com.kingsrook.qbits.filegateway.api.FileGatewayOutbox;
+import com.kingsrook.qbits.filegateway.api.InboundFile;
+import com.kingsrook.qbits.filegateway.api.OutboxFileRef;
 import com.kingsrook.qqq.backend.core.actions.ai.AiFieldMetaData;
 import com.kingsrook.qqq.backend.core.actions.dashboard.RenderWidgetAction;
 import com.kingsrook.qqq.backend.core.actions.tables.QueryAction;
@@ -83,6 +88,38 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  *******************************************************************************/
 class PhiCanaryTest
 {
+   /*******************************************************************************
+    ** Direct Log4j calls bypass QLogger redaction. Restore logging after nested scopes.
+    *******************************************************************************/
+   @Test
+   void directLoggingIsScoped()
+   {
+      var logger = (org.apache.logging.log4j.core.Logger) LogManager.getRootLogger();
+      var capture = new CapturedLogs();
+      capture.start();
+      logger.addAppender(capture);
+      try
+      {
+         try(var outer = com.kingsrook.qbits.edi.security.PhiLogScope.open(true))
+         {
+            try(var inner = com.kingsrook.qbits.edi.security.PhiLogScope.open(true))
+            {
+               logger.error("synthetic-inner", new IllegalStateException("synthetic-stack"));
+            }
+            logger.error("synthetic-outer");
+         }
+         logger.error("synthetic-restored");
+         assertThat(String.join("", capture.outputs)).contains("synthetic-restored")
+            .doesNotContain("synthetic-inner", "synthetic-stack", "synthetic-outer");
+      }
+      finally
+      {
+         logger.removeAppender(capture);
+         capture.stop();
+      }
+   }
+
+
    private final List<String> markers = new ArrayList<>();
    private final ObjectMapper json = new ObjectMapper();
 
@@ -185,9 +222,9 @@ class PhiCanaryTest
          capture.start();
          logger.addAppender(capture);
          List<String> transports = new ArrayList<>();
-         FileGatewayOutbox.register((endpoint, name, stream, size) ->
+         FileGatewayOutbox.setProvider((endpoint, name, stream, size) ->
          {
-            transports.add(new String(stream.readAllBytes(), StandardCharsets.US_ASCII));
+            transports.add(new String(com.kingsrook.qbits.edi.GatewayTestSupport.read(stream), StandardCharsets.US_ASCII));
             return (new OutboxFileRef(transports.size(), endpoint, name, name, size, null, Instant.now()));
          });
          try
@@ -272,7 +309,11 @@ class PhiCanaryTest
             transports.forEach(payload -> scan(payload, "non-PHI acknowledgement transport"));
             // Actual overdue alerts, with complete serialized signals captured by the sink.
             QRecord group = rows("edi_functional_group").getFirst();
-            SystemWrites.call(() -> { SystemWrites.update("edi_functional_group", new QRecord().withValue("id", group.getValue("id")).withValue("ackStatus", "PENDING").withValue("ackDueAt", Instant.now().minusSeconds(60))); return (null); });
+            SystemWrites.call(() ->
+            {
+               SystemWrites.update("edi_functional_group", new QRecord().withValue("id", group.getValue("id")).withValue("ackStatus", "PENDING").withValue("ackDueAt", Instant.now().minusSeconds(60)));
+               return (null);
+            });
             new AckMonitor().runOnce();
             assertThat(CapturedAlerts.outputs).isNotEmpty();
             assertThat(CapturedAlerts.notifications).anyMatch(json -> json.contains("EDI exception assigned"));

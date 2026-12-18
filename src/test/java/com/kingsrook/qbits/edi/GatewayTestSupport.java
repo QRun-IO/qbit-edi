@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2021-2025 Kingsrook, LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * QQQ - Low-code Application Framework for Engineers.
  * Copyright (C) 2021-2025.  Kingsrook, LLC
  * 651 N Broad St Ste 205 # 6917 | Middletown DE 19709 | United States
@@ -18,13 +23,31 @@
  * limitations under the License.
  */
 
-package com.kingsrook.qbits.edi.transport.gateway.standin;
+package com.kingsrook.qbits.edi;
 
-import java.time.Instant;
+
+import java.io.IOException;
+import java.io.InputStream;
+import com.kingsrook.qqq.backend.core.exceptions.QException;
+
 
 /*******************************************************************************
- ** STAND-IN(core=QRun-IO/qbit-file-gateway, removeBy=qbit-file-gateway 0.1.0-RC.1)
+ ** Read a test outbox payload using the File Gateway provider exception contract.
  *******************************************************************************/
-public record OutboxFileRef(Integer outboxFileId, String endpointName, String path, String fileName, long sizeBytes, String sha256, Instant createdAt)
+public final class GatewayTestSupport
 {
+   /*******************************************************************************
+    ** Convert fixture stream failures to gateway failures.
+    *******************************************************************************/
+   public static byte[] read(InputStream input) throws QException
+   {
+      try
+      {
+         return (input.readAllBytes());
+      }
+      catch(IOException e)
+      {
+         throw new QException("Could not read test outbox payload", e);
+      }
+   }
 }

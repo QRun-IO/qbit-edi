@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2021-2025 Kingsrook, LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * QQQ - Low-code Application Framework for Engineers.
  * Copyright (C) 2021-2025.  Kingsrook, LLC
  * 651 N Broad St Ste 205 # 6917 | Middletown DE 19709 | United States
@@ -24,9 +29,9 @@ import java.io.InputStream;
 import java.time.Duration;
 import com.kingsrook.qbits.edi.flow.InboundPayload;
 import com.kingsrook.qbits.edi.flow.InboundSink;
-import com.kingsrook.qbits.edi.transport.gateway.standin.FileAcceptance;
-import com.kingsrook.qbits.edi.transport.gateway.standin.FileGatewayConsumer;
-import com.kingsrook.qbits.edi.transport.gateway.standin.InboundFile;
+import com.kingsrook.qbits.filegateway.api.FileAcceptance;
+import com.kingsrook.qbits.filegateway.api.FileGatewayConsumer;
+import com.kingsrook.qbits.filegateway.api.InboundFile;
 
 /*******************************************************************************
  ** Gateway adapter: copy into encrypted durable intake, then let the worker parse.
@@ -34,6 +39,14 @@ import com.kingsrook.qbits.edi.transport.gateway.standin.InboundFile;
 public class EdiFileGatewayConsumer implements FileGatewayConsumer
 {
    private final InboundSink sink;
+
+   /*******************************************************************************
+    ** QCodeLoader creates consumers before dispatch. Resolve payloads on the worker thread.
+    *******************************************************************************/
+   public EdiFileGatewayConsumer()
+   {
+      this(null);
+   }
 
    /*******************************************************************************
     ** Inject the durable receiving boundary.
@@ -60,7 +73,8 @@ public class EdiFileGatewayConsumer implements FileGatewayConsumer
    {
       try(InputStream stream = file.openStream())
       {
-         var row = sink.receive(new InboundPayload("GATEWAY", file.uploadJobId() + ":" + file.sha256(), file.fileName(), file.remoteAddress(), stream, file.userId(), file.username()));
+         InboundSink intake = sink == null ? new InboundSink(com.kingsrook.qbits.edi.EdiRuntime.current().payloads()) : sink;
+         var row = intake.receive(new InboundPayload("GATEWAY", file.uploadJobId() + ":" + file.sha256(), file.fileName(), file.remoteAddress(), stream, file.userId(), file.username()));
          return (FileAcceptance.accepted("edi_inbox:" + row.getValueInteger("id")));
       }
       catch(Exception e)
@@ -73,7 +87,7 @@ public class EdiFileGatewayConsumer implements FileGatewayConsumer
     ** Gateway download notification completes the durable outbound message.
     *******************************************************************************/
    @Override
-   public void onDownloaded(com.kingsrook.qbits.edi.transport.gateway.standin.OutboxFileRef ref) throws Exception
+   public void onDownloaded(com.kingsrook.qbits.filegateway.api.OutboxFileRef ref) throws Exception
    {
       com.kingsrook.qbits.edi.support.SystemWrites.call(() ->
       {
