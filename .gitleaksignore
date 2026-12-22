@@ -1,0 +1,8 @@
+# Reviewed historical Gitleaks matches. Each entry is limited to one commit, path, rule and line.
+# Recheck against source before changing an entry. Keep new occurrences visible.
+
+# AS2 encodes a freshly generated key pair in memory. The committed text is PEM framing only.
+a4dca9046b56ff65f318c77445148b84ec338803:src/test/java/com/kingsrook/qbits/edi/As2Support.java:private-key:111
+
+# CertificateService signs a fixed probe message and verifies it with the certificate. The key is a method argument.
+a4dca9046b56ff65f318c77445148b84ec338803:src/main/java/com/kingsrook/qbits/edi/as2/CertificateService.java:generic-api-key:454
